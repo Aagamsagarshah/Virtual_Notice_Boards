@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>About Us | Virtual Notice Board</title>
+  <style>
+    /* ===== RESET ===== */
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Poppins', sans-serif; }
+    body { 
+      background: linear-gradient(135deg, #000000, #1a1a1a); 
+      color: #fff; 
+      min-height:100vh; 
+      display:flex; 
+      flex-direction:column; 
+      justify-content:center; 
+      align-items:center; 
+      padding:20px;
+    }
+
+    /* ===== CONTAINER ===== */
+    .container {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 800px;
+      text-align: center;
+      box-shadow: 0 8px 30px rgba(255,0,128,0.2);
+      backdrop-filter: blur(10px);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .container:hover {
+      transform: scale(1.02);
+      box-shadow: 0 12px 40px rgba(255,0,128,0.4);
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      color: #ff0080;
+      margin-bottom: 25px;
+      text-shadow: 0 0 15px rgba(255,0,128,0.6);
+    }
+
+    p {
+      font-size: 1.1rem;
+      line-height: 1.8;
+      color: #e0e0e0;
+      margin-bottom: 30px;
+    }
+
+    a {
+      display: inline-block;
+      padding: 12px 28px;
+      border-radius: 30px;
+      background: linear-gradient(90deg, #ff0080, #7928ca);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 500;
+      transition: 0.3s ease;
+      box-shadow: 0 6px 20px rgba(255,0,128,0.3);
+    }
+
+    a:hover {
+      background: linear-gradient(90deg, #00ffe7, #ff0080);
+      transform: scale(1.05);
+      box-shadow: 0 8px 30px rgba(255,0,128,0.5);
+    }
+
+    footer {
+      margin-top: 50px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>ℹ️ About Rasiklal Manikchand Dhariwal College</h1>
+    <p>RMD College is one of the leading institutes in Pune offering various UG and PG programs in Science, Commerce, Arts, and Technology. Our aim is to empower students with knowledge and practical skills.</p>
+    <a href="index.php">⬅ Back to Notice Board</a>
+  </div>
+
+  <footer>
+    © 2025 Rasiklal Manikchand Dhariwal College | Contact: 123-456-7890
+  </footer>
+</body>
+</html>
+

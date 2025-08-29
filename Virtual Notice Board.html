@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual Notice Board</title>
+   
+
+  <!--
+    Single-file implementation
+    - Vertical notice cards (stacked)
+    - Login/Signup (localStorage-based auth — demo only)
+    - Add/Edit/Delete notices for logged-in user
+    - Persist notices per browser via localStorage
+
+    NOTE: This is a front-end only demo. For real apps, use a backend + DB.
+  -->
+
+  <style>
+    /* ==========================
+       RESET + BASE
+       ========================== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #000; /* black background */
+      color: #fff;
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 20px;
+      border: 5px solid white;
+      border-radius: 10px;       /* Rounded corners */
+       min-height: 100vh;
+        box-sizing: border-box;
+       box-shadow: 0 0 20px rgba(0,0,0,0.3); /* Shadow effect */
+        }
+
+    a { color: inherit; text-decoration: none; }
+    button { cursor: pointer; }
+
+    :root{
+      --pink:#ff0080;
+      --violet:#7928ca;
+      --cyan:#00ffe7;
+      --glass: rgba(255,255,255,0.06);
+      --glass-strong: rgba(255,255,255,0.14);
+      --border: rgba(255,255,255,0.18);
+      --muted:#aaa;
+      --bg-elev:#0f0f12;
+      --danger:#ff3b3b;
+      --success:#15d17c;
+      --warning:#ffd166;
+    }
+
+    /* ==========================
+       HEADER + NAV
+       ========================== */
+    header {
+      background: linear-gradient(90deg, var(--pink), var(--violet), var(--cyan));
+      color: #fff;
+      padding: 18px 18px 10px;
+      text-align: center;
+      box-shadow: 0 4px 22px rgba(0,0,0,0.6);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+       header {
+      border-bottom: 2px solid var(--border);
+    }
+    .container {
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      background: rgba(255,255,255,0.03);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+    }
+    }
+    header h1 {
+      font-size: clamp(1.4rem, 3vw, 2.1rem);
+      margin: 0 0 8px;
+      text-shadow: 0 0 10px rgba(255,0,128,0.7);
+      letter-spacing: .5px;
+    }
+    .subline {
+      font-size: .9rem; color: #141414; font-weight: 600; letter-spacing: .3px;
+      opacity: .85;
+    }
+    nav {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    nav a, nav button.nav-btn {
+      text-decoration: none;
+      color: #fff;
+      font-weight: 500;
+      font-size: .95rem;
+      transition: .25s ease;
+      padding: 8px 16px;
+      border-radius: 22px;
+      background: rgba(0,0,0,.15);
+      border: 1px solid rgba(255,255,255,.25);
+    }
+    nav a:hover, nav button.nav-btn:hover { background: rgba(255,255,255,.25); color: var(--cyan); transform: translateY(-1px); }
+
+    .user-chip{ margin-left: 8px; padding: 6px 12px; border-radius: 999px; background: #111; border:1px solid var(--border); font-size: .85rem; color: #eaeaea;}
+
+    /* ==========================
+       CONTAINER
+       ========================== */
+    .container {
+      width: min(1000px, 92%);
+      margin: 28px auto 38px;
+    }
+
+    /* toolbar */
+    .toolbar{
+      display:flex; flex-wrap: wrap; gap: 10px; align-items:center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .search-box{ flex: 1 1 260px; display:flex; gap:8px; }
+    .search-box input{
+      flex: 1; padding: 10px 12px; border-radius: 12px; border:1px solid var(--border);
+      background: var(--glass); color:#fff; outline:none;
+    }
+    .filter-select{ padding: 10px 12px; border-radius: 12px; border:1px solid var(--border); background: var(--glass); color:#fff; }
+
+    /* ==========================
+       NOTICE CARD (vertical stack)
+       ========================== */
+    .stack{ display: grid; grid-template-columns: 1fr; gap: 16px; }
+
+    .notice {
+      background: var(--glass);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 18px 14px;
+      transition: .25s ease;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(6px);
+    }
+    .notice:hover { transform: translateY(-2px); background: var(--glass-strong); border-color: var(--pink); box-shadow: 0 10px 26px rgba(255,0,128,0.18); }
+
+    .notice h2 { color: var(--pink); margin: 0 0 8px; text-shadow: 0 0 10px rgba(255,0,128,0.5); font-size: 1.15rem; }
+    .notice p { margin: 0 0 10px; color: #e8e8e8; }
+    .meta { font-size: .82rem; color: var(--muted); margin-top: 2px; }
+
+    .btn, .ghost {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pink), var(--violet));
+      color: #fff;
+      text-decoration: none;
+      font-size: .9rem;
+      transition: .25s ease;
+      border: none;
+    }
+    .btn:hover { background: linear-gradient(90deg, var(--cyan), var(--pink)); box-shadow: 0 0 16px var(--pink); transform: translateY(-1px) scale(1.02); }
+
+    .ghost{
+      background: transparent; border:1px solid var(--border);
+    }
+    .ghost:hover{ border-color: var(--cyan); color: var(--cyan); }
+
+    .actions{ display:flex; gap:8px; flex-wrap: wrap; }
+    .pill{ font-size: .78rem; padding: 4px 10px; border-radius: 999px; border:1px solid var(--border); color:#ddd; }
+
+    .empty{ border:2px dashed var(--border); padding: 24px; border-radius: 16px; text-align:center; color:var(--muted); }
+
+    /* ==========================
+       ADD / EDIT NOTICE PANEL
+       ========================== */
+    .panel{
+      background: var(--bg-elev);
+      border:1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin: 24px 0;
+    }
+    .panel h3{ margin: 0 0 12px; font-size: 1.1rem; }
+    .grid{ display:grid; grid-template-columns: 1fr; gap: 12px; }
+    .row{ display:flex; gap: 12px; }
+    .field{ display:flex; flex-direction: column; gap: 6px; flex:1; }
+    label{ font-size: .9rem; color:#ddd; }
+    input[type="text"], textarea, input[type="datetime-local"]{
+      padding: 10px 12px; border-radius: 12px; border:1px solid var(--border); background: #0b0b0e; color:#fff; outline:none;
+    }
+    textarea{ min-height: 110px; resize: vertical; }
+
+    .hint{ font-size:.82rem; color:var(--muted); }
+
+    /* ==========================
+       AUTH MODAL
+       ========================== */
+    .modal-backdrop{
+      position: fixed; inset: 0; background: rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index: 2000;
+    }
+    .modal{ width: min(420px, 92%); background:#0f0f14; border:1px solid var(--border); border-radius: 18px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+    .modal h3{ margin: 0 0 12px; }
+    .modal .field{ margin-bottom: 10px; }
+    .modal .btn{ width: 100%; }
+    .modal .switch{ text-align:center; margin-top: 10px; color: var(--muted); }
+
+    /* ==========================
+       BADGES & TOAST
+       ========================== */
+    .badge { display:inline-block; padding: 6px 10px; border-radius: 999px; border:1px solid var(--border); font-size:.78rem; color:#eaeaea; }
+    .toast{ position: fixed; right: 18px; bottom: 18px; padding: 12px 14px; border-radius: 14px; background: #111; color:#eaeaea; border:1px solid var(--border); display:none; z-index:2500; }
+
+    /* ==========================
+       FOOTER
+       ========================== */
+    footer{
+      background: #101014;
+      text-align: center;
+      padding: 28px 18px;
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      color: #9a9a9a;
+      font-size: .92rem;
+    }
+
+    /* Responsive tweaks */
+    @media (min-width: 720px){ .grid-2{ grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+
+<body {
+  margin: 0;
+  padding: 20px;
+  border: 10px solid white;
+  border-radius: 15px;       /* Rounded corners */
+  background: #f9f9f9;
+  min-height: 100vh;
+  box-sizing: border-box;
+  box-shadow: 0 0 20px rgba(0,0,0,0.3); /* Shadow effect */
+}
+>
+  <!-- ==========================
+       HEADER
+       ========================== -->
+  <header>
+    <h1>📢 Virtual Notice Board</h1>
+    <div class="subline">Dark, Neon & Clean — stacked vertical notices</div>
+    <nav aria-label="Primary">
+      <nav>
+  <a href="home.html">Home</a>
+  <a href="about.html">About Us</a>
+  <a href="info.html">Other Info</a>
+    <a href="contect.html">Contect Info</a>
+</nav>
+      <span id="userChip" class="user-chip" style="display:none"></span>
+      <button id="loginBtn" class="nav-btn" type="button">Login</button>
+      <button id="logoutBtn" class="nav-btn" type="button" style="display:none">Logout</button>
+    </nav>
+  </header>
+
+  <!-- ==========================
+       MAIN CONTAINER
+       ========================== -->
+  <main class="container">
+    <!-- Toolbar: search + filter + add new (if logged in) -->
+    <section class="toolbar">
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="Search notices (title, text, author)…" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <select id="sortSelect" class="filter-select" title="Sort order">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="title">Title A→Z</option>
+        </select>
+        <span id="authBadge" class="badge" style="display:none">Logged in</span>
+      </div>
+    </section>
+
+    <!-- Add / Edit Notice panel (only visible when logged in) -->
+    <section id="editorPanel" class="panel" style="display:none;">
+      <h3 id="editorTitle">Add a Notice</h3>
+      <div class="grid grid-2">
+        <div class="field">
+          <label for="noticeTitle">Title</label>
+          <input id="noticeTitle" type="text" placeholder="e.g., AI & Data Science Seminar" />
+        </div>
+        <div class="field">
+          <label for="noticeDate">Date & Time</label>
+          <input id="noticeDate" type="datetime-local" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="noticeText">Details</label>
+        <textarea id="noticeText" placeholder="Add description, venue, extra info…"></textarea>
+      </div>
+      <div class="row">
+        <button id="saveNoticeBtn" class="btn" type="button">Save Notice</button>
+        <button id="cancelEditBtn" class="ghost" type="button" style="display:none">Cancel Edit</button>
+      </div>
+      <div class="hint">Tip: Only you can edit/delete the notices you created while logged in.</div>
+    </section>
+
+    <!-- Notice list (vertical stack) -->
+    <section id="listSection" class="stack" aria-live="polite"></section>
+    <div id="emptyState" class="empty" style="display:none">No notices found. Try clearing the search or add a new notice.</div>
+  </main>
+
+  <!-- ==========================
+       AUTH MODAL
+       ========================== -->
+  <div id="authModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal">
+      <h3 id="authTitle">Login</h3>
+      <div class="field">
+        <label for="authName">Full Name (for signup)</label>
+        <input id="authName" type="text" placeholder="Your name" />
+      </div>
+      <div class="field">
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="text" placeholder="you@example.com" />
+      </div>
+      <div class="field">
+        <label for="authPass">Password</label>
+        <input id="authPass" type="password" placeholder="••••••••" />
+      </div>
+      <button id="authActionBtn" class="btn" type="button">Login</button>
+      <div class="switch">
+        <span id="authSwitchText">New here?</span>
+        <button id="switchModeBtn" class="ghost" type="button">Go to Signup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- ==========================
+       SCRIPT (no frameworks)
+       ========================== -->
+  <script>
+  // ================================
+  // Utilities
+  // ================================
+  const $ = sel => document.querySelector(sel);
+  const el = (tag, cls) => { const n = document.createElement(tag); if(cls) n.className = cls; return n; };
+  const fmtDate = (iso) => {
+    try {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleString();
+    } catch(e){ return iso; }
+  };
+  const uid = () => Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const showToast = (msg) => { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(()=> t.style.display='none', 2200); };
+
+  // ================================
+  // Local Storage Keys
+  // ================================
+  const KEY_USERS = 'vnb_users';        // [{name,email,passHash}]
+  const KEY_SESSION = 'vnb_session';    // {email}
+  const KEY_NOTICES = 'vnb_notices';    // [{id,title,text,datetime,authorEmail,authorName,createdAt,updatedAt}]
+
+  // Simple hash (NOT secure, demo only)
+  const hash = (s='') => btoa(unescape(encodeURIComponent(s)));
+
+  const storage = {
+    getUsers(){ return JSON.parse(localStorage.getItem(KEY_USERS) || '[]'); },
+    setUsers(arr){ localStorage.setItem(KEY_USERS, JSON.stringify(arr)); },
+    getSession(){ return JSON.parse(localStorage.getItem(KEY_SESSION) || 'null'); },
+    setSession(obj){ localStorage.setItem(KEY_SESSION, JSON.stringify(obj)); },
+    clearSession(){ localStorage.removeItem(KEY_SESSION); },
+    getNotices(){ return JSON.parse(localStorage.getItem(KEY_NOTICES) || '[]'); },
+    setNotices(arr){ localStorage.setItem(KEY_NOTICES, JSON.stringify(arr)); },
+  };
+
+  // Seed sample notices on first load
+  function seedIfEmpty(){
+    const n = storage.getNotices();
+    if(n.length) return;
+    const sample = [
+      { id: uid(), title: 'AI & Data Science Seminar', text: 'Seminar at 11:00 AM in Seminar Hall. Speakers from industry will join. Bring your ID card.', datetime: new Date(Date.now()+86400000).toISOString(), authorEmail: 'admin@college.edu', authorName: 'Admin', createdAt: Date.now(), updatedAt: Date.now() },
+      { id: uid(), title: 'Assignment Submission', text: 'All students must submit their assignments before 5th September via the portal or department office.', datetime: new Date().toISOString(), authorEmail: 'hod@dept.edu', authorName: 'HOD Office', createdAt: Date.now(), updatedAt: Date.now() },
+      { id: uid(), title: 'College Fest Registrations', text: 'Registrations are open! Visit the main office 10am–4pm. Limited slots for events.', datetime: new Date(Date.now()+3*86400000).toISOString(), authorEmail: 'cultural@college.edu', authorName: 'Cultural Committee', createdAt: Date.now(), updatedAt: Date.now() },
+      { id: uid(), title: 'Placement Drive', text: 'Final year placement drive starts next week. Update your resume and be present for briefing.', datetime: new Date(Date.now()+5*86400000).toISOString(), authorEmail: 'tpo@college.edu', authorName: 'TPO Cell', createdAt: Date.now(), updatedAt: Date.now() },
+    ];
+    storage.setNotices(sample);
+  }
+
+  // ================================
+  // Auth Logic (Login/Signup demo)
+  // ================================
+  let authMode = 'login'; // or 'signup'
+  const authModal = $('#authModal');
+  const authTitle = $('#authTitle');
+  const authName = $('#authName');
+  const authEmail = $('#authEmail');
+  const authPass = $('#authPass');
+  const authActionBtn = $('#authActionBtn');
+  const switchModeBtn = $('#switchModeBtn');
+  const authSwitchText = $('#authSwitchText');
+
+  function openAuth(mode='login'){
+    authMode = mode;
+    authTitle.textContent = (mode==='login') ? 'Login' : 'Signup';
+    authActionBtn.textContent = (mode==='login') ? 'Login' : 'Create Account';
+    authName.parentElement.style.display = (mode==='signup') ? 'block' : 'none';
+    authSwitchText.textContent = (mode==='login') ? 'New here?' : 'Already have an account?';
+    switchModeBtn.textContent = (mode==='login') ? 'Go to Signup' : 'Go to Login';
+    authModal.style.display = 'flex';
+    authModal.setAttribute('aria-hidden','false');
+  }
+  function closeAuth(){ authModal.style.display = 'none'; authModal.setAttribute('aria-hidden','true'); }
+
+  function signup(name, email, pass){
+    const users = storage.getUsers();
+    if(users.some(u=>u.email===email)) throw new Error('Email already registered');
+    users.push({ name, email, passHash: hash(pass) });
+    storage.setUsers(users);
+    storage.setSession({ email });
+  }
+  function login(email, pass){
+    const users = storage.getUsers();
+    const u = users.find(u=>u.email===email && u.passHash===hash(pass));
+    if(!u) throw new Error('Invalid email or password');
+    storage.setSession({ email });
+  }
+  function currentUser(){
+    const s = storage.getSession();
+    if(!s) return null;
+    const u = storage.getUsers().find(u=>u.email===s.email);
+    return u || null;
+  }
+
+  // ================================
+  // Notice CRUD
+  // ================================
+  let editingId = null;
+
+  function saveNotice({id, title, text, datetime, authorEmail, authorName}){
+    const list = storage.getNotices();
+    if(id){
+      const i = list.findIndex(x=>x.id===id);
+      if(i>-1){ list[i] = { ...list[i], title, text, datetime, updatedAt: Date.now() }; }
+    } else {
+      list.unshift({ id: uid(), title, text, datetime, authorEmail, authorName, createdAt: Date.now(), updatedAt: Date.now() });
+    }
+    storage.setNotices(list);
+  }
+
+  function deleteNotice(id){
+    const list = storage.getNotices().filter(n=>n.id!==id);
+    storage.setNotices(list);
+  }
+
+  // ================================
+  // Render List
+  // ================================
+  const listSection = $('#listSection');
+  const emptyState = $('#emptyState');
+  const searchInput = $('#searchInput');
+  const sortSelect = $('#sortSelect');
+
+  function renderList(){
+    const user = currentUser();
+    const q = (searchInput.value||'').toLowerCase().trim();
+    let arr = storage.getNotices();
+
+    // filter by query
+    if(q){
+      arr = arr.filter(n => (n.title+" "+n.text+" "+(n.authorName||'') ).toLowerCase().includes(q));
+    }
+
+    // sort
+    const mode = sortSelect.value;
+    if(mode==='newest') arr.sort((a,b)=> new Date(b.datetime) - new Date(a.datetime));
+    if(mode==='oldest') arr.sort((a,b)=> new Date(a.datetime) - new Date(b.datetime));
+    if(mode==='title') arr.sort((a,b)=> a.title.localeCompare(b.title));
+
+    listSection.innerHTML = '';
+
+    if(!arr.length){ emptyState.style.display = 'block'; return; }
+    emptyState.style.display = 'none';
+
+    arr.forEach(n => {
+      const card = el('article','notice');
+      const h = el('h2'); h.textContent = n.title; card.appendChild(h);
+      const p = el('p'); p.textContent = n.text; card.appendChild(p);
+
+      const meta = el('div','meta');
+      meta.textContent = `Date: ${fmtDate(n.datetime)} • By: ${n.authorName || 'Unknown'}`;
+      card.appendChild(meta);
+
+      const bar = el('div','actions');
+      const read = el('a','btn'); read.textContent = 'Open'; read.href = '#';
+      read.addEventListener('click', (e)=>{ e.preventDefault(); openNoticeDialog(n); });
+      bar.appendChild(read);
+
+      if(user && user.email === n.authorEmail){
+        const edit = el('button','ghost'); edit.textContent = 'Edit';
+        edit.addEventListener('click', ()=> startEdit(n));
+        const del = el('button','ghost'); del.textContent = 'Delete';
+        del.addEventListener('click', ()=> { if(confirm('Delete this notice?')){ deleteNotice(n.id); renderList(); showToast('Notice deleted'); } });
+        bar.appendChild(edit); bar.appendChild(del);
+      }
+
+      card.appendChild(bar);
+
+      // Optional labels
+      const now = Date.now();
+      const soon = new Date(n.datetime).getTime() - now < 48*3600*1000;
+      if(soon){ const badge = el('span','pill'); badge.textContent='Happening soon'; card.appendChild(badge); }
+
+      listSection.appendChild(card);
+    });
+  }
+
+  // Simple notice dialog using alert-like modal
+  function openNoticeDialog(n){
+    const html = `\n      <div class="modal">\n        <h3 style="margin:0 0 8px">${n.title}</h3>\n        <div class="meta" style="margin-bottom:8px">${fmtDate(n.datetime)} • ${n.authorName||'Unknown'}</div>\n        <p style="margin:0 0 10px; color:#eaeaea">${n.text}</p>\n        <button class="btn" type="button" id="closeNoticeBtn">Close</button>\n      </div>\n    `;
+    const wrap = el('div');
+    wrap.className='modal-backdrop';
+    wrap.innerHTML = html;
+    document.body.appendChild(wrap);
+    wrap.style.display='flex';
+    wrap.addEventListener('click', (e)=>{ if(e.target===wrap){ document.body.removeChild(wrap); } });
+    wrap.querySelector('#closeNoticeBtn').addEventListener('click', ()=> document.body.removeChild(wrap));
+  }
+
+  // ================================
+  // Editor handlers
+  // ================================
+  const editorPanel = $('#editorPanel');
+  const editorTitle = $('#editorTitle');
+  const titleInput = $('#noticeTitle');
+  const dateInput = $('#noticeDate');
+  const textInput = $('#noticeText');
+  const saveNoticeBtn = $('#saveNoticeBtn');
+  const cancelEditBtn = $('#cancelEditBtn');
+
+  function startEdit(n){
+    editingId = n.id;
+    editorTitle.textContent = 'Edit Notice';
+    titleInput.value = n.title;
+    dateInput.value = n.datetime ? new Date(n.datetime).toISOString().slice(0,16) : '';
+    textInput.value = n.text;
+    cancelEditBtn.style.display = 'inline-block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetEditor(){
+    editingId = null;
+    editorTitle.textContent = 'Add a Notice';
+    titleInput.value = '';
+    dateInput.value = '';
+    textInput.value = '';
+    cancelEditBtn.style.display = 'none';
+  }
+
+  saveNoticeBtn.addEventListener('click', ()=>{
+    const user = currentUser();
+    if(!user){ showToast('Please login to add notices.'); return; }
+
+    const title = titleInput.value.trim();
+    const text = textInput.value.trim();
+    const datetime = dateInput.value ? new Date(dateInput.value).toISOString() : new Date().toISOString();
+
+    if(!title || !text){ showToast('Title and details are required.'); return; }
+
+    if(editingId){
+      saveNotice({ id: editingId, title, text, datetime });
+      showToast('Notice updated');
+    } else {
+      saveNotice({ title, text, datetime, authorEmail: user.email, authorName: user.name });
+      showToast('Notice added');
+    }
+
+    resetEditor();
+    renderList();
+  });
+
+  cancelEditBtn.addEventListener('click', ()=>{ resetEditor(); });
+
+  // ================================
+  // Auth UI wiring
+  // ================================
+  const loginBtn = $('#loginBtn');
+  const logoutBtn = $('#logoutBtn');
+  const userChip = $('#userChip');
+  const authBadge = $('#authBadge');
+
+  loginBtn.addEventListener('click', ()=> openAuth('login'));
+  logoutBtn.addEventListener('click', ()=> { storage.clearSession(); updateAuthUI(); showToast('Logged out'); });
+
+  switchModeBtn.addEventListener('click', ()=> openAuth(authMode==='login' ? 'signup' : 'login'));
+
+  authActionBtn.addEventListener('click', ()=>{
+    const email = authEmail.value.trim().toLowerCase();
+    const pass = authPass.value;
+    const name = authName.value.trim();
+
+    try{
+      if(authMode==='signup'){
+        if(!name) throw new Error('Please enter your name');
+        if(!email || !pass) throw new Error('Email & password required');
+        signup(name, email, pass);
+        showToast('Signup successful');
+      } else {
+        if(!email || !pass) throw new Error('Email & password required');
+        login(email, pass);
+        showToast('Welcome back');
+      }
+      closeAuth();
+      updateAuthUI();
+    }catch(e){ showToast(e.message || 'Something went wrong'); }
+  });
+
+  // close modal on backdrop click
+  authModal.addEventListener('click', (e)=>{ if(e.target===authModal) closeAuth(); });
+
+  function updateAuthUI(){
+    const user = currentUser();
+    if(user){
+      loginBtn.style.display = 'none';
+      logoutBtn.style.display = 'inline-block';
+      userChip.style.display = 'inline-block';
+      userChip.textContent = `👤 ${user.name}`;
+      authBadge.style.display = 'inline-block';
+      editorPanel.style.display = 'block';
+    } else {
+      loginBtn.style.display = 'inline-block';
+      logoutBtn.style.display = 'none';
+      userChip.style.display = 'none';
+      authBadge.style.display = 'none';
+      editorPanel.style.display = 'none';
+      resetEditor();
+    }
+  }
+
+  // ================================
+  // Search & sort wiring
+  // ================================
+  searchInput.addEventListener('input', renderList);
+  sortSelect.addEventListener('change', renderList);
+
+  // ================================
+  // INIT
+  // ================================
+  seedIfEmpty();
+  updateAuthUI();
+  renderList();
+
+  // Developer convenience: expose for console testing
+  window.__VNB__ = { storage, renderList };
+  </script>
+
+ <footer>
+    <p>© 2025 Rasiklal Manikchand Dhariwal College | Virtual Notice Board</p>
+    <p>📍 Address: Pune, Maharashtra, India</p>
+    <p>☎ Contact: +91-9876543210 | ✉ Email: info@rmdcollege.edu</p>
+    <!-- 🌐 Website Footer -->
+<footer style="background:#111; color:#fff; padding:40px 20px; margin-top:50px; font-family:sans-serif;">
+  <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:20px;">
+
+    <!-- Popular Features -->
+    <div>
+      <h3 style="color:#ffcc00;">Popular Features</h3>
+      <ul style="list-style:none; padding:0;">
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Free Website Builder</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Blog Software</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Email Marketing</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">AI Tools</a></li>
+      </ul>
+    </div>
+
+    <!-- Company -->
+    <div>
+      <h3 style="color:#ffcc00;">Company</h3>
+      <ul style="list-style:none; padding:0;">
+        <li><a href="#" style="color:#ccc; text-decoration:none;">About Us</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Careers</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Contact Us</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Blog</a></li>
+      </ul>
+    </div>
+
+    <!-- Customers -->
+    <div>
+      <h3 style="color:#ffcc00;">Customers</h3>
+      <ul style="list-style:none; padding:0;">
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Support</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">User Groups</a></li>
+        <li><a href="#" style="color:#ccc; text-decoration:none;">Community</a></li>
+      </ul>
+    </div>
+
+    <!-- Social Links -->
+    <div>
+      <h3 style="color:#ffcc00;">Follow Us</h3>
+      <p>
+        <a href="#" style="color:#ccc; margin-right:10px;">Facebook</a> |
+        <a href="#" style="color:#ccc; margin-right:10px;">Instagram</a> |
+        <a href="#" style="color:#ccc; margin-right:10px;">LinkedIn</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Copyright -->
+  <div style="text-align:center; margin-top:30px; border-top:1px solid #444; padding-top:10px; font-size:14px; color:#bbb;">
+    © 2025 Virtual Notice Board | All Rights Reserved
+  </div>
+</footer>
+  </footer>
+</body>
+</html>
